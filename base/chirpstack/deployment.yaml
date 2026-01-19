@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chirpstack
+  labels:
+    app: chirpstack
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chirpstack
+  template:
+    metadata:
+      labels:
+        app: chirpstack
+    spec:
+      containers:
+        - name: chirpstack
+          image: chirpstack/chirpstack:4
+          ports:
+            - containerPort: 8080
+          command: ["chirpstack", "-c", "/etc/chirpstack"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/chirpstack
+          env:
+            - name: MQTT_BROKER_HOST
+              value: mosquitto-service
+            - name: REDIS_HOST
+              value: redis-service
+            - name: POSTGRESQL_HOST
+              value: postgres-service
+      volumes:
+        - name: config
+          configMap:
+            name: chirpstack-cm
+            items:
+              - key: "chirpstack.toml"
+                path: "chirpstack.toml"
+              - key: "region_eu868.toml"
+                path: "region_eu868.toml"

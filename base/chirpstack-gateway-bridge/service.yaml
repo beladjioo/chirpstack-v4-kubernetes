@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: chirpstack-gateway-bridge
+  name: chirpstack-gateway-bridge
+spec:
+  ports:
+    - port: 1700
+      protocol: UDP
+      targetPort: 1700
+      nodePort: 30070
+  selector:
+    app: chirpstack-gateway-bridge
+  type: NodePort

@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chirpstack-gateway-bridge
+  labels:
+    app: chirpstack-gateway-bridge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chirpstack-gateway-bridge
+  template:
+    metadata:
+      labels:
+        app: chirpstack-gateway-bridge
+    spec:
+      containers:
+        - name: chirpstack-gateway-bridge
+          image: chirpstack/chirpstack-gateway-bridge:4
+          ports:
+            - containerPort: 1700
+          env:
+            - name: INTEGRATION__MQTT__EVENT_TOPIC_TEMPLATE
+              value: "eu868/gateway/{{ .GatewayID }}/event/{{ .EventType }}"
+            - name: INTEGRATION__MQTT__STATE_TOPIC_TEMPLATE
+              value: "eu868/gateway/{{ .GatewayID }}/state/{{ .StateType }}"
+            - name: INTEGRATION__MQTT__COMMAND_TOPIC_TEMPLATE
+              value: "eu868/gateway/{{ .GatewayID }}/command/#"
+          volumeMounts:
+            - name: config
+              mountPath: "/etc/chirpstack-gateway-bridge"
+      volumes:
+        - name: config
+          configMap:
+            name: chirpstack-gateway-bridge-cm
+            items:
+              - key: "chirpstack-gateway-bridge.toml"
+                path: "chirpstack-gateway-bridge.toml"

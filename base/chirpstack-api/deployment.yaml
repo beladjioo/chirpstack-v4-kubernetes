@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chirpstack-api
+  labels:
+    app: chirpstack-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chirpstack-api
+  template:
+    metadata:
+      labels:
+        app: chirpstack-api
+    spec:
+      containers:
+        - name: chirpstack-api
+          image: chirpstack/chirpstack-rest-api:4
+          ports:
+            - containerPort: 8090
+          command:
+            [
+              "chirpstack-rest-api",
+              "--server",
+              "chirpstack:8080",
+              "--bind",
+              "0.0.0.0:8090",
+              "--insecure",
+            ]
