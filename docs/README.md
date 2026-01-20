@@ -4,4 +4,4 @@ Setup ChirpStack v4 in your k8s cluster.
 
 ## Architecture
 
-![Architecture LoRaWAN + ChirpStack](docs/chirpstack-v4-kubernetes.png)
+![Architecture LoRaWAN + ChirpStack](chirpstack-v4-kubernetes.png)
