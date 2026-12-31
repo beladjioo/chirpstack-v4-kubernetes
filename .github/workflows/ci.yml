@@ -31,6 +31,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # Ubuntu has an AppArmor profile for mosquitto. It also catches the one inside
+      # kind, whose containers run unconfined, and stops it reading its ConfigMap.
+      - run: sudo apparmor_parser -R /etc/apparmor.d/mosquitto
       - run: kind create cluster --wait 120s
       - name: Install
         run: helm install lns charts/chirpstack --wait --timeout 6m
@@ -51,6 +54,7 @@ jobs:
         run: |
           kubectl get pods,jobs,events
           kubectl describe pods | grep -A6 'Last State' || true
+          sudo dmesg | grep 'apparmor="DENIED"' | tail -5 || true
           kubectl logs -l app.kubernetes.io/name=chirpstack --all-containers --prefix --tail 40
 
   kustomize:
@@ -58,6 +62,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # Ubuntu has an AppArmor profile for mosquitto. It also catches the one inside
+      # kind, whose containers run unconfined, and stops it reading its ConfigMap.
+      - run: sudo apparmor_parser -R /etc/apparmor.d/mosquitto
       - run: kind create cluster --wait 120s
       - name: Install
         run: |
@@ -72,6 +79,7 @@ jobs:
         run: |
           kubectl get pods,events
           kubectl describe pods | grep -A6 'Last State' || true
+          sudo dmesg | grep 'apparmor="DENIED"' | tail -5 || true
           for app in mosquitto chirpstack; do
             kubectl logs "deploy/$app" --tail 30
             kubectl logs "deploy/$app" --previous --tail 30 || true
