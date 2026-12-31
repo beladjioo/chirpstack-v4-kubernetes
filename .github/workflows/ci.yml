@@ -50,6 +50,7 @@ jobs:
         if: failure()
         run: |
           kubectl get pods,jobs,events
+          kubectl describe pods | grep -A6 'Last State' || true
           kubectl logs -l app.kubernetes.io/name=chirpstack --all-containers --prefix --tail 40
 
   kustomize:
@@ -70,4 +71,8 @@ jobs:
         if: failure()
         run: |
           kubectl get pods,events
-          kubectl logs deploy/chirpstack --tail 40
+          kubectl describe pods | grep -A6 'Last State' || true
+          for app in mosquitto chirpstack; do
+            kubectl logs "deploy/$app" --tail 30
+            kubectl logs "deploy/$app" --previous --tail 30 || true
+          done
