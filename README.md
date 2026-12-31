@@ -78,3 +78,7 @@ LoRaWAN frame over UDP and checks that ChirpStack decodes it. CI also checks tha
 
 [`base/`](base/README.md) holds a minimal Kustomize version, without passwords or hardening. It is
 easier to read if you want to understand how the pieces fit together.
+
+## License
+
+[MIT](LICENSE)
