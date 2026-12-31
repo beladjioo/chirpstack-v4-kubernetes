@@ -1,0 +1,53 @@
+{{- if .Values.restApi.enabled }}
+{{- $name := printf "%s-rest-api" (include "chirpstack.fullname" .) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chirpstack.labels" (list . "rest-api") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chirpstack.selector" (list . "rest-api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chirpstack.labels" (list . "rest-api") | nindent 8 }}
+    spec:
+      {{- include "chirpstack.podSpec" (list . 65534) | nindent 6 }}
+      containers:
+        - name: rest-api
+          image: {{ .Values.restApi.image.repository }}:{{ .Values.restApi.image.tag | default .Chart.AppVersion }}
+          args: ["--server", "{{ include "chirpstack.fullname" . }}:{{ .Values.service.port }}", "--bind", "0.0.0.0:8090", "--insecure"]
+          ports:
+            - {name: http, containerPort: 8090}
+          readinessProbe:
+            tcpSocket: {port: http}
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.restApi.resources | nindent 12 }}
+          securityContext:
+            {{- include "chirpstack.containerSecurity" . | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chirpstack.labels" (list . "rest-api") | nindent 4 }}
+spec:
+  type: {{ .Values.restApi.service.type }}
+  selector:
+    {{- include "chirpstack.selector" (list . "rest-api") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.restApi.service.port }}
+      targetPort: http
+      {{- with .Values.restApi.service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+{{- end }}

@@ -1,0 +1,73 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash  # stops on a failure inside a pipe
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: helm lint --strict charts/chirpstack
+      - name: Validate against the Kubernetes schemas
+        run: |
+          check() { docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0-alpine -strict -summary -; }
+          helm template lns charts/chirpstack | check
+          helm template lns charts/chirpstack \
+            --set existingSecret=mine,ingress.enabled=true,networkPolicy.enabled=false,restApi.enabled=false \
+            --set postgresql.enabled=false,postgresql.host=pg \
+            --set redis.enabled=false,redis.host=redis \
+            --set mosquitto.enabled=false,mosquitto.host=mqtt | check
+          kubectl kustomize base | check
+
+  helm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: kind create cluster --wait 120s
+      - name: Install
+        run: helm install lns charts/chirpstack --wait --timeout 6m
+      - name: Send an uplink and read it on MQTT
+        run: tests/ci.sh helm
+      - name: Upgrade, lose the PostgreSQL pod, start again
+        run: |
+          before=$(kubectl get secret lns-chirpstack -o jsonpath='{.data}' | sha256sum)
+          helm upgrade lns charts/chirpstack --set logLevel=debug --wait --timeout 6m
+          test "$before" = "$(kubectl get secret lns-chirpstack -o jsonpath='{.data}' | sha256sum)"
+          kubectl exec deploy/lns-chirpstack -- chirpstack -c /etc/chirpstack create-api-key --name kept | sed -n 's/^token: //p' > /tmp/kept
+          kubectl delete pod lns-chirpstack-postgresql-0
+          kubectl rollout status statefulset/lns-chirpstack-postgresql --timeout 2m
+          kubectl wait pod -l app.kubernetes.io/component=server --for condition=Ready --timeout 2m
+          API_TOKEN=$(cat /tmp/kept) tests/ci.sh helm
+      - name: Show what failed
+        if: failure()
+        run: |
+          kubectl get pods,jobs,events
+          kubectl logs -l app.kubernetes.io/name=chirpstack --all-containers --prefix --tail 40
+
+  kustomize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: kind create cluster --wait 120s
+      - name: Install
+        run: |
+          # kind names its storage class "standard"
+          kubectl kustomize base | sed 's/storageClassName: local-path/storageClassName: standard/' | kubectl apply -f -
+          kubectl wait deploy --all --for condition=Available --timeout 5m
+          kubectl rollout status statefulset/postgres --timeout 5m
+      - name: Send an uplink
+        run: tests/ci.sh kustomize
+      - name: Show what failed
+        if: failure()
+        run: |
+          kubectl get pods,events
+          kubectl logs deploy/chirpstack --tail 40

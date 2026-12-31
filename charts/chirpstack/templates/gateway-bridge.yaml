@@ -1,0 +1,72 @@
+{{- $name := printf "%s-gateway-bridge" (include "chirpstack.fullname" .) }}
+{{- $topic := printf "%s/gateway/{{ .GatewayID }}" .Values.gatewayBridge.region }}
+# One replica: a gateway must keep talking to the bridge that holds its session.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chirpstack.labels" (list . "gateway-bridge") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chirpstack.selector" (list . "gateway-bridge") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chirpstack.labels" (list . "gateway-bridge") | nindent 8 }}
+    spec:
+      {{- include "chirpstack.podSpec" (list . 65534) | nindent 6 }}
+      containers:
+        - name: gateway-bridge
+          image: {{ .Values.gatewayBridge.image.repository }}:{{ .Values.gatewayBridge.image.tag }}
+          env:
+            - name: BACKEND__SEMTECH_UDP__UDP_BIND
+              value: "0.0.0.0:1700"
+            - name: METRICS__PROMETHEUS__ENDPOINT_ENABLED
+              value: "true"
+            - name: METRICS__PROMETHEUS__BIND
+              value: "0.0.0.0:8070"
+            - name: INTEGRATION__MQTT__EVENT_TOPIC_TEMPLATE
+              value: {{ printf "%s/event/{{ .EventType }}" $topic | quote }}
+            - name: INTEGRATION__MQTT__STATE_TOPIC_TEMPLATE
+              value: {{ printf "%s/state/{{ .StateType }}" $topic | quote }}
+            - name: INTEGRATION__MQTT__COMMAND_TOPIC_TEMPLATE
+              value: {{ printf "%s/command/#" $topic | quote }}
+            - name: INTEGRATION__MQTT__AUTH__GENERIC__SERVERS
+              value: "tcp://{{ include "chirpstack.host" (list . "mosquitto") }}:{{ .Values.mosquitto.port }}"
+            - name: INTEGRATION__MQTT__AUTH__GENERIC__USERNAME
+              value: gateway-bridge
+            {{- include "chirpstack.secretEnv" (list . "INTEGRATION__MQTT__AUTH__GENERIC__PASSWORD" "mqtt-bridge-password") | nindent 12 }}
+          ports:
+            - {name: udp, containerPort: 1700, protocol: UDP}
+            - {name: metrics, containerPort: 8070}
+          readinessProbe:
+            tcpSocket: {port: metrics}
+          livenessProbe:
+            tcpSocket: {port: metrics}
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.gatewayBridge.resources | nindent 12 }}
+          securityContext:
+            {{- include "chirpstack.containerSecurity" . | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chirpstack.labels" (list . "gateway-bridge") | nindent 4 }}
+spec:
+  type: {{ .Values.gatewayBridge.service.type }}
+  selector:
+    {{- include "chirpstack.selector" (list . "gateway-bridge") | nindent 4 }}
+  ports:
+    - name: udp
+      port: {{ .Values.gatewayBridge.service.port }}
+      targetPort: udp
+      protocol: UDP
+      {{- with .Values.gatewayBridge.service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}

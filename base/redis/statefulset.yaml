@@ -6,7 +6,7 @@ spec:
   selector:
     matchLabels:
       app: redis
-  serviceName: "redis"
+  serviceName: "redis-service"
   replicas: 1
   template:
     metadata:
@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: redis
-          image: redis:7-alpine
+          image: redis:7.4.12-alpine
           ports:
             - containerPort: 6379
           volumeMounts:

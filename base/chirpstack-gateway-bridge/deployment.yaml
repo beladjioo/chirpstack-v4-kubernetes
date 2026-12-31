@@ -16,9 +16,10 @@ spec:
     spec:
       containers:
         - name: chirpstack-gateway-bridge
-          image: chirpstack/chirpstack-gateway-bridge:4
+          image: chirpstack/chirpstack-gateway-bridge:4.1.2
           ports:
             - containerPort: 1700
+              protocol: UDP
           env:
             - name: INTEGRATION__MQTT__EVENT_TOPIC_TEMPLATE
               value: "eu868/gateway/{{ .GatewayID }}/event/{{ .EventType }}"

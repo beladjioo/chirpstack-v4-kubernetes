@@ -1,0 +1,120 @@
+# Passwords. Leave existingSecret empty and the chart generates them once, then
+# keeps them across upgrades. With Argo CD, or any tool that renders the chart
+# without cluster access, create the Secret yourself (Sealed Secrets, External
+# Secrets...) and name it here: generated values would change on every sync.
+# Expected keys: admin-password, api-secret, postgresql-password, redis-password,
+# mqtt-chirpstack-password, mqtt-bridge-password, mqtt-integration-password.
+# They end up in connection URLs, so use letters and digits only.
+existingSecret: ""
+
+# ChirpStack network server and web UI.
+image:
+  repository: chirpstack/chirpstack
+  tag: ""  # defaults to appVersion
+# Only one replica is covered by the tests.
+replicaCount: 1
+logLevel: info
+netID: "000000"
+# Each region needs a files/region_<id>.toml, or an entry in extraRegions.
+enabledRegions: [eu868]
+# region id -> content of region_<id>.toml
+extraRegions: {}
+service:
+  type: ClusterIP
+  port: 8080
+  nodePort: null
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: chirpstack.example.org
+  # Name of a TLS secret. Empty means plain HTTP.
+  tlsSecret: ""
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {memory: 256Mi}
+
+# Semtech UDP in, MQTT out.
+gatewayBridge:
+  image:
+    repository: chirpstack/chirpstack-gateway-bridge
+    tag: 4.1.2
+  # Must be one of enabledRegions: it is the MQTT topic prefix.
+  region: eu868
+  service:
+    type: NodePort
+    port: 1700
+    nodePort: 30070
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 64Mi}
+
+# REST proxy in front of the gRPC API.
+restApi:
+  enabled: true
+  image:
+    repository: chirpstack/chirpstack-rest-api
+    tag: ""  # defaults to appVersion
+  service:
+    type: ClusterIP
+    port: 8090
+    nodePort: null
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 64Mi}
+
+# For the three services below, set enabled to false and fill in host to use
+# your own. The passwords are still read from the Secret.
+mosquitto:
+  enabled: true
+  host: ""
+  port: 1883
+  image:
+    repository: eclipse-mosquitto
+    tag: 2.0.23
+  persistence:
+    size: 1Gi
+    storageClass: ""  # empty: the default class of the cluster
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 128Mi}
+
+postgresql:
+  enabled: true
+  host: ""
+  port: 5432
+  database: chirpstack
+  user: chirpstack
+  # Use require or verify-full with an external server.
+  sslmode: disable
+  image:
+    repository: postgres
+    tag: 17.12-alpine
+  persistence:
+    size: 5Gi
+    storageClass: ""
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+
+redis:
+  enabled: true
+  host: ""
+  port: 6379
+  image:
+    repository: redis
+    tag: 8.2.13-alpine
+  persistence:
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+# Only the pods that need PostgreSQL, Redis and MQTT can reach them. To let an
+# application read the events, give its pods the label printed after install.
+networkPolicy:
+  enabled: true
+
+nodeSelector: {}
+tolerations: []

@@ -1,6 +1,6 @@
-# ChirpStack v4 on Kubernetes (k3s)
+# Kustomize version, for learning
 
-This repository contains a **homelab / test deployment** of **ChirpStack v4** on Kubernetes using **k3s** and **Kustomize**.
+For anything beyond a test bench, use the [Helm chart](../README.md). This folder contains a **homelab / test deployment** of **ChirpStack v4** on Kubernetes using **k3s** and **Kustomize**.
 
 > ⚠️ **Not for production use**
 >
@@ -45,7 +45,7 @@ All container images used are **multi-architecture** and can run on mixed-archit
 
 ## Architecture
 
-![Architecture LoRaWAN + ChirpStack](chirpstack-v4-kubernetes.svg)
+![Architecture LoRaWAN + ChirpStack](../docs/chirpstack-v4-kubernetes.svg)
 
 ---
 
@@ -124,7 +124,7 @@ This setup is suitable only for isolated test or homelab environments and must n
 
 The following services are exposed using NodePort:
 
-- ChirpStack UI: NodePort 30080 (HTTP)
+- ChirpStack UI: NodePort 30080 (HTTP), first login `admin` / `admin`: change it
 - ChirpStack API: NodePort 30090 (HTTP)
 - ChirpStack Gateway Bridge: NodePort 30070 (UDP)
 
@@ -140,13 +140,11 @@ Pinning PostgreSQL and Redis to a specific node is recommended for stability, bu
 
 ## Known limitations
 
+- PostgreSQL 14 no longer gets fixes since November 2026. It stays here because a newer
+  major version cannot open existing volumes; the Helm chart uses PostgreSQL 17
 - No high availability
 - No backups
 - Plain-text credentials
 - No monitoring or alerting
 - No strict startup ordering enforced by Kubernetes
 - Deleting resources may irreversibly delete data due to local storage
-
-## License
-
-Open for personal and educational use.

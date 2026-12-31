@@ -1,0 +1,115 @@
+{{- if .Values.mosquitto.enabled }}
+{{- $name := printf "%s-mosquitto" (include "chirpstack.fullname" .) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chirpstack.labels" (list . "mosquitto") | nindent 4 }}
+data:
+  mosquitto.conf: |
+    listener 1883
+    allow_anonymous false
+    password_file /mosquitto/auth/passwd
+    acl_file /mosquitto/config/acl
+    persistence true
+    persistence_location /mosquitto/data/
+    log_dest stdout
+  # Anything not listed is refused.
+  acl: |
+    user chirpstack
+    topic readwrite #
+
+    user gateway-bridge
+    topic readwrite {{ .Values.gatewayBridge.region }}/gateway/#
+
+    # For the applications that consume the sensor data.
+    user integration
+    topic read application/#
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chirpstack.labels" (list . "mosquitto") | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chirpstack.selector" (list . "mosquitto") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chirpstack.labels" (list . "mosquitto") | nindent 8 }}
+      annotations:
+        checksum/config: {{ printf "%s" .Values.gatewayBridge.region | sha256sum }}
+    spec:
+      {{- include "chirpstack.podSpec" (list . 1883) | nindent 6 }}
+      initContainers:
+        - name: hash-passwords
+          image: {{ .Values.mosquitto.image.repository }}:{{ .Values.mosquitto.image.tag }}
+          command: [sh, -ec]
+          args:
+            - |
+              umask 077
+              cd /mosquitto/auth
+              printf '%s\n' "chirpstack:$CHIRPSTACK" "gateway-bridge:$BRIDGE" "integration:$INTEGRATION" > passwd
+              mosquitto_passwd -U passwd
+          env:
+            {{- include "chirpstack.secretEnv" (list . "CHIRPSTACK" "mqtt-chirpstack-password") | nindent 12 }}
+            {{- include "chirpstack.secretEnv" (list . "BRIDGE" "mqtt-bridge-password") | nindent 12 }}
+            {{- include "chirpstack.secretEnv" (list . "INTEGRATION" "mqtt-integration-password") | nindent 12 }}
+          resources:
+            {{- toYaml .Values.mosquitto.resources | nindent 12 }}
+          securityContext:
+            {{- include "chirpstack.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - {name: auth, mountPath: /mosquitto/auth}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: mosquitto
+          image: {{ .Values.mosquitto.image.repository }}:{{ .Values.mosquitto.image.tag }}
+          args: ["/usr/sbin/mosquitto", "-c", "/mosquitto/config/mosquitto.conf"]
+          ports:
+            - {name: mqtt, containerPort: 1883}
+          readinessProbe:
+            tcpSocket: {port: mqtt}
+          livenessProbe:
+            tcpSocket: {port: mqtt}
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.mosquitto.resources | nindent 12 }}
+          securityContext:
+            {{- include "chirpstack.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - {name: config, mountPath: /mosquitto/config, readOnly: true}
+            - {name: auth, mountPath: /mosquitto/auth, readOnly: true}
+            - {name: data, mountPath: /mosquitto/data}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}
+        - name: auth
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        {{- include "chirpstack.volumeClaim" .Values.mosquitto.persistence | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chirpstack.labels" (list . "mosquitto") | nindent 4 }}
+spec:
+  selector:
+    {{- include "chirpstack.selector" (list . "mosquitto") | nindent 4 }}
+  ports:
+    - {name: mqtt, port: {{ .Values.mosquitto.port }}, targetPort: mqtt}
+{{- end }}

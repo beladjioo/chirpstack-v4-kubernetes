@@ -1,0 +1,37 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $name := include "chirpstack.fullname" . }}
+{{- $clients := dict
+  "postgresql" (list "server" "admin-password")
+  "redis" (list "server" "admin-password")
+  "mosquitto" (list "server" "gateway-bridge") }}
+{{- range $target, $from := $clients }}
+{{- if (index $.Values $target).enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-{{ $target }}
+  labels:
+    {{- include "chirpstack.labels" (list $ $target) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "chirpstack.selector" (list $ $target) | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $from }}
+        - podSelector:
+            matchLabels:
+              {{- include "chirpstack.selector" (list $ .) | nindent 14 }}
+        {{- end }}
+        {{- if eq $target "mosquitto" }}
+        - podSelector:
+            matchLabels:
+              {{ $name }}-mqtt-client: "true"
+        {{- end }}
+      ports:
+        - port: {{ $target | replace "mosquitto" "mqtt" }}
+{{- end }}
+{{- end }}
+{{- end }}

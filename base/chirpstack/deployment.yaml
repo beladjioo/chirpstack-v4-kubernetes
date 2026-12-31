@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: chirpstack
-          image: chirpstack/chirpstack:4
+          image: chirpstack/chirpstack:4.20.2
           ports:
             - containerPort: 8080
           command: ["chirpstack", "-c", "/etc/chirpstack"]
