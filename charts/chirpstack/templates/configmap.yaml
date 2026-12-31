@@ -1,0 +1,49 @@
+{{- if not (has .Values.gatewayBridge.region .Values.enabledRegions) }}
+{{- fail "gatewayBridge.region must be one of enabledRegions" }}
+{{- end }}
+# ChirpStack replaces $PG_PASSWORD, $MQTT_SERVER and the others from its environment.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "chirpstack.fullname" . }}
+  labels:
+    {{- include "chirpstack.labels" (list . "server") | nindent 4 }}
+data:
+  chirpstack.toml: |
+    [logging]
+      level={{ .Values.logLevel | quote }}
+
+    [postgresql]
+      dsn="postgres://{{ .Values.postgresql.user }}:$PG_PASSWORD@{{ include "chirpstack.host" (list . "postgresql") }}:{{ .Values.postgresql.port }}/{{ .Values.postgresql.database }}?sslmode={{ .Values.postgresql.sslmode }}"
+
+    [redis]
+      servers=["redis://:$REDIS_PASSWORD@{{ include "chirpstack.host" (list . "redis") }}:{{ .Values.redis.port }}/"]
+
+    [network]
+      net_id={{ .Values.netID | quote }}
+      enabled_regions={{ .Values.enabledRegions | toJson }}
+
+    [api]
+      bind="0.0.0.0:8080"
+      secret="$API_SECRET"
+
+    [monitoring]
+      bind="0.0.0.0:8070"
+
+    [integration]
+      enabled=["mqtt"]
+
+      [integration.mqtt]
+        server="$MQTT_SERVER"
+        username="chirpstack"
+        password="$MQTT_PASSWORD"
+        json=true
+  {{- range .Values.enabledRegions }}
+  {{- $file := printf "files/region_%s.toml" . }}
+  region_{{ . }}.toml: |
+    {{- if hasKey $.Values.extraRegions . }}
+    {{- index $.Values.extraRegions . | nindent 4 }}
+    {{- else }}
+    {{- required (printf "no %s and no extraRegions.%s" $file .) ($.Files.Get $file) | nindent 4 }}
+    {{- end }}
+  {{- end }}

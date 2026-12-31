@@ -16,14 +16,14 @@ spec:
     spec:
       containers:
         - name: chirpstack-api
-          image: chirpstack/chirpstack-rest-api:4
+          image: chirpstack/chirpstack-rest-api:4.20.2
           ports:
             - containerPort: 8090
           command:
             [
               "chirpstack-rest-api",
               "--server",
-              "chirpstack:8080",
+              "chirpstack-ui:8080",
               "--bind",
               "0.0.0.0:8090",
               "--insecure",

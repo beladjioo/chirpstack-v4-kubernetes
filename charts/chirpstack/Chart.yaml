@@ -1,0 +1,14 @@
+apiVersion: v2
+name: chirpstack
+description: ChirpStack v4 LoRaWAN network server with its gateway bridge, REST API, MQTT broker, PostgreSQL and Redis.
+type: application
+version: 0.1.0
+appVersion: "4.20.2"
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/beladjioo/chirpstack-v4-kubernetes
+sources:
+  - https://github.com/chirpstack/chirpstack
+keywords: [chirpstack, lorawan, iot, mqtt]
+maintainers:
+  - name: Belhadj Kessas
+    url: https://belhadj.dev

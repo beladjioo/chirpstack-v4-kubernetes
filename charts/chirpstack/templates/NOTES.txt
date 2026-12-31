@@ -1,0 +1,24 @@
+{{- $name := include "chirpstack.fullname" . -}}
+{{- $secret := include "chirpstack.secretName" . -}}
+ChirpStack {{ .Values.image.tag | default .Chart.AppVersion }} is starting.
+
+Web UI:
+{{- if .Values.ingress.enabled }}
+  http{{ if .Values.ingress.tlsSecret }}s{{ end }}://{{ .Values.ingress.host }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $name }} 8080:{{ .Values.service.port }}
+  then open http://localhost:8080
+{{- end }}
+
+Sign in as "admin" with:
+  kubectl -n {{ .Release.Namespace }} get secret {{ $secret }} -o jsonpath='{.data.admin-password}' | base64 -d
+
+Gateways (Semtech UDP) send to svc/{{ $name }}-gateway-bridge
+{{- if eq .Values.gatewayBridge.service.type "NodePort" }}, port {{ .Values.gatewayBridge.service.nodePort | default "given by kubectl get svc" }} of any node{{ end }}.
+{{- if .Values.mosquitto.enabled }}
+
+Sensor data: MQTT {{ $name }}-mosquitto:{{ .Values.mosquitto.port }}, user "integration", topic application/#
+{{- if .Values.networkPolicy.enabled }}
+  Label the pods that read it: {{ $name }}-mqtt-client: "true"
+{{- end }}
+{{- end }}
